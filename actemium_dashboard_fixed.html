@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Actemium – Compressor Monitoring Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue-dark:  #003A70;
+    --blue-mid:   #005A9E;
+    --blue-light: #0078D4;
+    --accent:     #00C4B4;
+    --warn:       #F4A300;
+    --danger:     #D13438;
+    --ok:         #107C10;
+    --bg:         #F0F4F8;
+    --card:       #FFFFFF;
+    --text:       #1A2332;
+    --muted:      #6B7A8D;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    font-family: 'Barlow', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  .page {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  /* ── TOP BANNER ── */
+  .banner {
+    background: linear-gradient(135deg, var(--blue-dark) 0%, var(--blue-mid) 60%, var(--blue-light) 100%);
+    padding: 0 28px;
+    height: 72px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 4px 18px rgba(0,58,112,.45);
+    position: relative;
+    overflow: hidden;
+  }
+  .banner::before {
+    content:'';
+    position:absolute; inset:0;
+    background: repeating-linear-gradient(-55deg, transparent, transparent 18px, rgba(255,255,255,.03) 18px, rgba(255,255,255,.03) 36px);
+    pointer-events:none;
+  }
+
+  .banner-logo { height: 40px; }
+
+  .banner-center { text-align: center; }
+  .banner-title {
+    font-family:'Barlow Condensed', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+  }
+  .banner-machine {
+    color: rgba(255,255,255,.75);
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: .6px;
+    margin-top: 3px;
+  }
+
+  .banner-info { text-align: right; color: rgba(255,255,255,.85); font-size: 13px; min-width: 175px; }
+  #live-time { font-weight: 700; font-size: 15px; color: #fff; }
+  .live-tag {
+    font-size: 10px;
+    color: rgba(255,255,255,.55);
+    margin-top: 3px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+  .live-dot {
+    width: 7px; height: 7px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; transform: scale(1); }
+    50% { opacity:0.4; transform: scale(1.3); }
+  }
+
+  /* ── KPI STRIP ── */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
+    padding: 18px 24px 0;
+    flex-shrink: 0;
+  }
+
+  .kpi {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 16px 18px;
+    border-top: 4px solid var(--blue-mid);
+    box-shadow: 0 2px 10px rgba(0,0,0,.07);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .kpi:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+  .kpi.warn   { border-top-color: var(--warn); }
+  .kpi.danger { border-top-color: var(--danger); }
+  .kpi.ok     { border-top-color: var(--ok); }
+  .kpi.accent { border-top-color: var(--accent); }
+
+  .kpi-label { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+  .kpi-value {
+    font-family:'Barlow Condensed', sans-serif;
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+  }
+  .kpi-value span { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 3px; }
+  .kpi-sub { font-size: 10px; color: var(--muted); }
+
+  /* ── CONTROLS BAR ── */
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 24px 0;
+    flex-wrap: wrap;
+  }
+  .controls-bar label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .7px;
+  }
+  .controls-bar select, .controls-bar input[type=date] {
+    font-family: 'Barlow', sans-serif;
+    font-size: 12px;
+    padding: 6px 12px;
+    border: 1px solid #D0D8E4;
+    border-radius: 6px;
+    background: white;
+    color: var(--text);
+    cursor: pointer;
+    outline: none;
+  }
+  .controls-bar select:focus, .controls-bar input:focus {
+    border-color: var(--blue-light);
+    box-shadow: 0 0 0 2px rgba(0,120,212,.15);
+  }
+  .btn-refresh {
+    margin-left: auto;
+    font-family: 'Barlow', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 18px;
+    background: var(--blue-mid);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    letter-spacing: .5px;
+    transition: background .15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-refresh:hover { background: var(--blue-dark); }
+
+  /* ── MAIN GRID ── */
+  .main {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 14px;
+    padding: 14px 24px 20px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .left-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .right-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+
+  .card {
+    background: var(--card);
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.07);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .card-header {
+    background: linear-gradient(90deg, var(--blue-dark), var(--blue-mid));
+    padding: 11px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .card-title {
+    font-family:'Barlow Condensed';
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    letter-spacing: .8px;
+    text-transform: uppercase;
+  }
+  .card-body { padding: 16px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+  /* ── CHART ── */
+  .chart-wrap {
+    position: relative;
+    height: 100%;
+    min-height: 180px;
+  }
+
+  /* ── GAUGE ── */
+  .gauge-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+  }
+  .gauge-svg { width: 200px; height: 110px; }
+
+  .zone-legend {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .zone-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+  }
+  .zone-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* ── ALERT TABLE ── */
+  .alert-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .alert-table th {
+    background: #EDF2F7;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    padding: 8px 12px;
+    text-align: left;
+    position: sticky;
+    top: 0;
+  }
+  .alert-table td { padding: 9px 12px; border-bottom: 1px solid #F0F4F8; }
+  .alert-table tr:last-child td { border: none; }
+  .alert-table tbody tr:hover { background: #F7F9FC; }
+  .table-scroll { max-height: 160px; overflow-y: auto; }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+  .badge-warn    { background: #FFF3CD; color: #856404; }
+  .badge-danger  { background: #FDECEA; color: #C0392B; }
+  .badge-ok      { background: #D4EDDA; color: #155724; }
+
+  /* ── STATUS PANEL ── */
+  .status-panel { display: flex; flex-direction: column; gap: 10px; }
+  .status-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 15px;
+    border-radius: 8px;
+    background: #F7F9FC;
+    border-left: 4px solid #D0D8E4;
+    transition: border-color .3s;
+  }
+  .status-item.ok     { border-left-color: var(--ok); }
+  .status-item.warn   { border-left-color: var(--warn); }
+  .status-item.danger { border-left-color: var(--danger); }
+  .status-icon { font-size: 22px; line-height: 1; }
+  .status-label { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  .status-val   { font-family:'Barlow Condensed'; font-size: 18px; font-weight: 700; color: var(--text); margin-top: 2px; }
+
+  /* ── DAILY STATS TABLE ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .stat-box {
+    background: #F7F9FC;
+    border-radius: 8px;
+    padding: 12px 14px;
+    border-top: 3px solid var(--blue-mid);
+  }
+  .stat-box.accent { border-top-color: var(--accent); }
+  .stat-box.warn   { border-top-color: var(--warn); }
+  .stat-box.danger { border-top-color: var(--danger); }
+  .stat-box-label  { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  .stat-box-val    { font-family:'Barlow Condensed'; font-size: 22px; font-weight: 700; color: var(--text); margin-top: 4px; }
+  .stat-box-unit   { font-size: 12px; font-weight: 400; color: var(--muted); }
+
+  /* ── FOOTER ── */
+  .footer {
+    text-align: center;
+    padding: 10px;
+    font-size: 10px;
+    color: var(--muted);
+    flex-shrink: 0;
+    border-top: 1px solid #E2E8F0;
+    margin: 0 24px;
+    margin-top: auto;
+  }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .kpi-strip { grid-template-columns: repeat(3,1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- BANNER -->
+<div class="banner">
+  <div style="display:flex;align-items:center;gap:18px;">
+    <img class="banner-logo" src="data:image/png;base64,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dltoodta+41cWoKm6mtiZGWywBnBwknI8Rz1UnopreoZFsXCctp/JEdeFRXJSjHlfmRVYtmaS1bvVW4bb9PLNUVE05pDTgNaZM8uLizyz6KVHMa7HE1rsHIyOi8oq9t87mnN70tfQmrqhWmorW+Tl90tHxa70bVabmrn0LKhzHGZkYeW8Jz0JCwdudvoNG7dzaOiuclZHL3/AOMOiDCO8GD4cnp8V2yIr7FX4afG9/UOmDn4muda+hE+y+y1Jtrfau609/nuTqmn7ksfTCMN5g5yHH0X33Y2Q0puDcvlepnrLbdOAMdUUxaWyAdONrhzx6ggqUUUrzb3b4vd5viR/ZafD8Pt8pWY9k+Li4Rr2fuOLPB8mc8fHvcZ9+FJm0myultu6w3OlkqbldiwsFXUkDu2nqGMHJufU5PvUmot7eo5Nse2c+Pov2NK8HHrl3RjyRNvFspR7janpb5UX+e3up6dsAiZTCQOAc52clw/KUsOAcC1wBB6gryirzunOMYSfEfQnhTCEnKK5fqeksYfA+IeEOaW8h05KONj9pqXa/5Y9mvU1z+U+44u8gEfd933nTBOc95+hSUixG6cYSgnw/X6CVUZSU2uV6BERRkgREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAf/Z" alt="Actemium">
+  </div>
+  <div class="banner-center">
+    <div class="banner-title">Compressor Monitoring Dashboard</div>
+    <div class="banner-machine">Compresseur d'air 7.5 HP · 500 L · Courroie — NUAIR</div>
+  </div>
+  <div class="banner-info">
+    <div id="live-time"></div>
+    <div class="live-tag"><span class="live-dot"></span>Live Static Feed</div>
+  </div>
+</div>
+
+<!-- KPI STRIP -->
+<div class="kpi-strip">
+  <div class="kpi accent">
+    <div class="kpi-label">Latest Vibration</div>
+    <div class="kpi-value" id="kpi-latest">—<span>mm/s</span></div>
+    <div class="kpi-sub">Most recent reading</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Avg Today</div>
+    <div class="kpi-value" id="kpi-avg">—<span>mm/s</span></div>
+    <div class="kpi-sub">VIB_Avg_Today</div>
+  </div>
+  <div class="kpi warn">
+    <div class="kpi-label">Max Today</div>
+    <div class="kpi-value" id="kpi-max">—<span>mm/s</span></div>
+    <div class="kpi-sub">Peak vibration today</div>
+  </div>
+  <div class="kpi danger">
+    <div class="kpi-label">Total Alerts</div>
+    <div class="kpi-value" id="kpi-alerts">—</div>
+    <div class="kpi-sub">Threshold breaches</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Days Since Maintenance</div>
+    <div class="kpi-value" id="kpi-maintenance">—</div>
+    <div class="kpi-sub">Days_Since_Last_Maintenance</div>
+  </div>
+</div>
+
+<!-- CONTROLS -->
+<div class="controls-bar">
+  <label>Filter by Status:</label>
+  <select id="filter-status" onchange="applyFilters()">
+    <option value="all">All Alerts</option>
+    <option value="Warning">Warning</option>
+    <option value="Critical">Critical</option>
+    <option value="OK">OK</option>
+  </select>
+  <label>Date From:</label>
+  <input type="date" id="filter-date-from" onchange="applyFilters()">
+  <label>To:</label>
+  <input type="date" id="filter-date-to" onchange="applyFilters()">
+  <button class="btn-refresh" onclick="reloadData()">↻ Refresh Data</button>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main">
+
+  <!-- LEFT COLUMN -->
+  <div class="left-col">
+
+    <!-- Vibration Trend Chart -->
+    <div class="card" style="flex:1.8;">
+      <div class="card-header">
+        <span class="card-title">Vibration (mm/s) — Live Trend</span>
+        <div style="display:flex;gap:14px;font-size:10px;">
+          <span style="display:flex;align-items:center;gap:5px;color:rgba(255,255,255,.8);font-weight:600;">
+            <span style="width:8px;height:8px;border-radius:50%;background:#0078D4;display:inline-block;"></span>Readingvalue
+          </span>
+          <span style="display:flex;align-items:center;gap:5px;color:rgba(255,255,255,.8);font-weight:600;">
+            <span style="width:8px;height:8px;border-radius:2px;background:#F4A300;display:inline-block;"></span>Warn 4.5
+          </span>
+          <span style="display:flex;align-items:center;gap:5px;color:rgba(255,255,255,.8);font-weight:600;">
+            <span style="width:8px;height:8px;border-radius:2px;background:#D13438;display:inline-block;"></span>Critical 7.1
+          </span>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="vibChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Alert Log -->
+    <div class="card" style="flex:1;">
+      <div class="card-header">
+        <span class="card-title">Alerts Log — SensorReadings × Alerts</span>
+        <span id="alert-count" style="font-size:11px;color:rgba(255,255,255,.7);font-weight:600;"></span>
+      </div>
+      <div class="card-body" style="padding:0;">
+        <div class="table-scroll">
+          <table class="alert-table">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Value (mm/s)</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Severity</th>
+              </tr>
+            </thead>
+            <tbody id="alert-tbody">
+              <tr><td colspan="5" style="text-align:center;padding:16px;color:var(--muted);">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT COLUMN -->
+  <div class="right-col">
+
+    <!-- Gauge -->
+    <div class="card">
+      <div class="card-header"><span class="card-title">Current Vibration Level</span></div>
+      <div class="card-body">
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 200 110" id="gauge-svg">
+            <!-- Background arcs -->
+            <!-- Zone A: OK 0-2.8 (green) -->
+            <path d="M 20 100 A 80 80 0 0 1 50.4 38.4" fill="none" stroke="#107C10" stroke-width="16" stroke-linecap="round" opacity="0.25"/>
+            <!-- Zone B: Good 2.8-4.5 (accent) -->
+            <path d="M 50.4 38.4 A 80 80 0 0 1 100 20" fill="none" stroke="#00C4B4" stroke-width="16" stroke-linecap="round" opacity="0.25"/>
+            <!-- Zone C: Warn 4.5-7.1 (warn) -->
+            <path d="M 100 20 A 80 80 0 0 1 149.6 38.4" fill="none" stroke="#F4A300" stroke-width="16" stroke-linecap="round" opacity="0.25"/>
+            <!-- Zone D: Danger >7.1 (danger) -->
+            <path d="M 149.6 38.4 A 80 80 0 0 1 180 100" fill="none" stroke="#D13438" stroke-width="16" stroke-linecap="round" opacity="0.25"/>
+            <!-- Needle -->
+            <g id="gauge-needle" transform="rotate(-90, 100, 100)">
+              <line x1="100" y1="100" x2="100" y2="28" stroke="#003A70" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="100" cy="100" r="6" fill="#003A70"/>
+            </g>
+            <!-- Center value -->
+            <text id="gauge-val" x="100" y="92" text-anchor="middle" font-family="Barlow Condensed" font-size="22" font-weight="700" fill="#1A2332">—</text>
+            <text x="100" y="108" text-anchor="middle" font-family="Barlow" font-size="9" fill="#6B7A8D" letter-spacing="1">MM/S</text>
+            <!-- Scale labels -->
+            <text x="14" y="108" font-family="Barlow" font-size="8" fill="#6B7A8D">0</text>
+            <text x="174" y="108" font-family="Barlow" font-size="8" fill="#6B7A8D">11</text>
+            <text x="93" y="16" font-family="Barlow" font-size="8" fill="#6B7A8D">5.5</text>
+          </svg>
+          <div class="zone-legend">
+            <div class="zone-item"><span class="zone-dot" style="background:#107C10"></span>Zone A ≤2.8</div>
+            <div class="zone-item"><span class="zone-dot" style="background:#00C4B4"></span>Zone B ≤4.5</div>
+            <div class="zone-item"><span class="zone-dot" style="background:#F4A300"></span>Zone C ≤7.1</div>
+            <div class="zone-item"><span class="zone-dot" style="background:#D13438"></span>Zone D >7.1</div>
+          </div>
+        </div>
+        <div style="text-align:center;margin-top:6px;font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.6px;">ISO 10816 Classification</div>
+      </div>
+    </div>
+
+    <!-- Equipment Status -->
+    <div class="card">
+      <div class="card-header"><span class="card-title">Equipment Status</span></div>
+      <div class="card-body">
+        <div class="status-panel">
+          <div class="status-item" id="status-vib">
+            <div class="status-icon">📳</div>
+            <div>
+              <div class="status-label">Vibration Level</div>
+              <div class="status-val" id="status-vib-val">—</div>
+            </div>
+          </div>
+          <div class="status-item" id="status-maint">
+            <div class="status-icon">🔧</div>
+            <div>
+              <div class="status-label">Maintenance Status</div>
+              <div class="status-val" id="status-maint-val">—</div>
+            </div>
+          </div>
+          <div class="status-item" id="status-alerts">
+            <div class="status-icon">🔔</div>
+            <div>
+              <div class="status-label">Total Alerts Today</div>
+              <div class="status-val" id="status-alerts-val">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Daily Stats Grid -->
+    <div class="card">
+      <div class="card-header"><span class="card-title">Daily Statistics — Measures (2)</span></div>
+      <div class="card-body">
+        <div class="stats-grid">
+          <div class="stat-box accent">
+            <div class="stat-box-label">Avg Vibration</div>
+            <div class="stat-box-val" id="stat-avg">—<span class="stat-box-unit"> mm/s</span></div>
+          </div>
+          <div class="stat-box warn">
+            <div class="stat-box-label">Max Vibration</div>
+            <div class="stat-box-val" id="stat-max">—<span class="stat-box-unit"> mm/s</span></div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-label">Total Readings</div>
+            <div class="stat-box-val" id="stat-count">—</div>
+          </div>
+          <div class="stat-box danger">
+            <div class="stat-box-label">Alert Rate</div>
+            <div class="stat-box-val" id="stat-rate">—<span class="stat-box-unit"> %</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="footer">Actemium Compressor Monitoring &nbsp;|&nbsp; Tables: SensorReadings · Alerts · Measures (2) &nbsp;|&nbsp; Static Mode — Real-time ready</div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// STATIC DATASET  — mirrors your Power BI tables:
+//   SensorReadings  (Readingtime, Readingvalue)
+//   Alerts          (timestamp, id_alerts, Type_alert, statut, Valeur_Mesure)
+//   Measures (2)    (VIB_Latest_Value, VIB_Avg_Today, VIB_Max_Today,
+//                    VIB_Total_Alerts, Days_Since_Last_Maintenance)
+// ═══════════════════════════════════════════════════════
+
+// SensorReadings table
+const SensorReadings = [
+  { Readingtime: "2026-02-26 06:00", Readingvalue: 1.2 },
+  { Readingtime: "2026-02-26 06:10", Readingvalue: 1.8 },
+  { Readingtime: "2026-02-26 06:20", Readingvalue: 2.1 },
+  { Readingtime: "2026-02-26 06:30", Readingvalue: 2.4 },
+  { Readingtime: "2026-02-26 06:40", Readingvalue: 3.0 },
+  { Readingtime: "2026-02-26 06:50", Readingvalue: 3.7 },
+  { Readingtime: "2026-02-26 07:00", Readingvalue: 4.2 },
+  { Readingtime: "2026-02-26 07:10", Readingvalue: 4.8 },
+  { Readingtime: "2026-02-26 07:20", Readingvalue: 5.1 },
+  { Readingtime: "2026-02-26 07:30", Readingvalue: 5.6 },
+  { Readingtime: "2026-02-26 07:40", Readingvalue: 4.9 },
+  { Readingtime: "2026-02-26 07:50", Readingvalue: 4.3 },
+  { Readingtime: "2026-02-26 08:00", Readingvalue: 3.8 },
+  { Readingtime: "2026-02-26 08:10", Readingvalue: 6.2 },
+  { Readingtime: "2026-02-26 08:20", Readingvalue: 7.4 },
+  { Readingtime: "2026-02-26 08:30", Readingvalue: 8.1 },
+  { Readingtime: "2026-02-26 08:40", Readingvalue: 7.8 },
+  { Readingtime: "2026-02-26 08:50", Readingvalue: 6.5 },
+  { Readingtime: "2026-02-26 09:00", Readingvalue: 5.2 },
+  { Readingtime: "2026-02-26 09:10", Readingvalue: 3.9 },
+  { Readingtime: "2026-02-26 09:20", Readingvalue: 3.1 },
+  { Readingtime: "2026-02-26 09:30", Readingvalue: 2.7 },
+  { Readingtime: "2026-02-26 09:40", Readingvalue: 2.3 },
+  { Readingtime: "2026-02-26 09:50", Readingvalue: 2.0 },
+];
+
+// Alerts table
+const Alerts = [
+  { timestamp: "2026-02-26 07:10", id_alerts: "A001", Type_alert: "Warning",  statut: "Active",   Valeur_Mesure: 4.8 },
+  { timestamp: "2026-02-26 07:20", id_alerts: "A002", Type_alert: "Warning",  statut: "Active",   Valeur_Mesure: 5.1 },
+  { timestamp: "2026-02-26 07:30", id_alerts: "A003", Type_alert: "Warning",  statut: "Active",   Valeur_Mesure: 5.6 },
+  { timestamp: "2026-02-26 08:10", id_alerts: "A004", Type_alert: "Warning",  statut: "Active",   Valeur_Mesure: 6.2 },
+  { timestamp: "2026-02-26 08:20", id_alerts: "A005", Type_alert: "Critical", statut: "Active",   Valeur_Mesure: 7.4 },
+  { timestamp: "2026-02-26 08:30", id_alerts: "A006", Type_alert: "Critical", statut: "Resolved", Valeur_Mesure: 8.1 },
+  { timestamp: "2026-02-26 08:40", id_alerts: "A007", Type_alert: "Critical", statut: "Resolved", Valeur_Mesure: 7.8 },
+  { timestamp: "2026-02-26 08:50", id_alerts: "A008", Type_alert: "Warning",  statut: "Resolved", Valeur_Mesure: 6.5 },
+];
+
+// Measures (2) — DAX measures from Power BI
+const Measures = {
+  VIB_Latest_Value:             2.0,
+  VIB_Avg_Today:                4.1,
+  VIB_Max_Today:                8.1,
+  VIB_Total_Alerts:             8,
+  Days_Since_Last_Maintenance:  47,
+  Avg_Vibration_Today:          4.1
+};
+
+// ═══════════════════════════════════════════════════════
+// CHART
+// ═══════════════════════════════════════════════════════
+let vibChart = null;
+
+function buildChart(data) {
+  const ctx = document.getElementById("vibChart").getContext("2d");
+  if (vibChart) vibChart.destroy();
+
+  const labels = data.map(d => d.Readingtime.split(" ")[1]);
+  const values = data.map(d => d.Readingvalue);
+
+  vibChart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Readingvalue (mm/s)",
+          data: values,
+          borderColor: "#0078D4",
+          backgroundColor: "rgba(0,120,212,0.08)",
+          borderWidth: 2.5,
+          pointRadius: 3,
+          pointBackgroundColor: values.map(v =>
+            v >= 7.1 ? "#D13438" : v >= 4.5 ? "#F4A300" : "#0078D4"
+          ),
+          pointBorderColor: "white",
+          pointBorderWidth: 1,
+          tension: 0.35,
+          fill: true
+        },
+        {
+          label: "Warn 4.5",
+          data: Array(labels.length).fill(4.5),
+          borderColor: "#F4A300",
+          borderDash: [6, 4],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false
+        },
+        {
+          label: "Critical 7.1",
+          data: Array(labels.length).fill(7.1),
+          borderColor: "#D13438",
+          borderDash: [6, 4],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y} mm/s`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: "rgba(0,0,0,.04)" },
+          ticks: {
+            font: { family: "Barlow", size: 10 },
+            color: "#6B7A8D",
+            maxRotation: 0,
+            maxTicksLimit: 12
+          }
+        },
+        y: {
+          min: 0, max: 11,
+          grid: { color: "rgba(0,0,0,.05)" },
+          ticks: {
+            font: { family: "Barlow", size: 10 },
+            color: "#6B7A8D"
+          }
+        }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// GAUGE NEEDLE
+// ═══════════════════════════════════════════════════════
+function setGauge(value) {
+  const max = 11;
+  const angle = -90 + (value / max) * 180;
+  const needle = document.getElementById("gauge-needle");
+  needle.setAttribute("transform", `rotate(${angle}, 100, 100)`);
+  document.getElementById("gauge-val").textContent = value.toFixed(1);
+}
+
+// ═══════════════════════════════════════════════════════
+// ALERT TABLE
+// ═══════════════════════════════════════════════════════
+let filteredAlerts = [...Alerts];
+
+function renderAlertTable(data) {
+  const tbody = document.getElementById("alert-tbody");
+  document.getElementById("alert-count").textContent = `${data.length} record${data.length !== 1 ? "s" : ""}`;
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:16px;color:var(--muted);">No alerts match current filters</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = data.map(a => {
+    const badgeClass = a.Type_alert === "Critical" ? "badge-danger" : a.Type_alert === "Warning" ? "badge-warn" : "badge-ok";
+    const statClass  = a.statut === "Active" ? "badge-danger" : "badge-ok";
+    return `<tr>
+      <td>${a.timestamp}</td>
+      <td><strong>${a.Valeur_Mesure.toFixed(1)}</strong></td>
+      <td>${a.id_alerts}</td>
+      <td><span class="badge ${statClass}">${a.statut}</span></td>
+      <td><span class="badge ${badgeClass}">${a.Type_alert}</span></td>
+    </tr>`;
+  }).join("");
+}
+
+// ═══════════════════════════════════════════════════════
+// FILTERS
+// ═══════════════════════════════════════════════════════
+function applyFilters() {
+  const status   = document.getElementById("filter-status").value;
+  const dateFrom = document.getElementById("filter-date-from").value;
+  const dateTo   = document.getElementById("filter-date-to").value;
+
+  filteredAlerts = Alerts.filter(a => {
+    const matchStatus = status === "all" || a.Type_alert === status;
+    const aDate = a.timestamp.split(" ")[0];
+    const matchFrom = !dateFrom || aDate >= dateFrom;
+    const matchTo   = !dateTo   || aDate <= dateTo;
+    return matchStatus && matchFrom && matchTo;
+  });
+  renderAlertTable(filteredAlerts);
+}
+
+// ═══════════════════════════════════════════════════════
+// STATUS PANEL
+// ═══════════════════════════════════════════════════════
+function updateStatus(latest, alerts, daysMaint) {
+  // Vibration zone
+  let vibLabel, vibClass;
+  if (latest >= 7.1)      { vibLabel = "ZONE D — DANGER";  vibClass = "danger"; }
+  else if (latest >= 4.5) { vibLabel = "ZONE C — WARNING"; vibClass = "warn"; }
+  else if (latest >= 2.8) { vibLabel = "ZONE B — GOOD";    vibClass = ""; }
+  else                    { vibLabel = "ZONE A — OK";       vibClass = "ok"; }
+  document.getElementById("status-vib-val").textContent = vibLabel;
+  document.getElementById("status-vib").className = "status-item " + vibClass;
+
+  // Maintenance
+  let maintLabel, maintClass;
+  if (daysMaint > 90)       { maintLabel = "OVERDUE";  maintClass = "danger"; }
+  else if (daysMaint > 60)  { maintLabel = "DUE SOON"; maintClass = "warn"; }
+  else                      { maintLabel = "OK — " + daysMaint + " days ago"; maintClass = "ok"; }
+  document.getElementById("status-maint-val").textContent = maintLabel;
+  document.getElementById("status-maint").className = "status-item " + maintClass;
+
+  // Alerts
+  const alertClass = alerts > 5 ? "danger" : alerts > 2 ? "warn" : "ok";
+  document.getElementById("status-alerts-val").textContent = alerts + " alert" + (alerts !== 1 ? "s" : "");
+  document.getElementById("status-alerts").className = "status-item " + alertClass;
+}
+
+// ═══════════════════════════════════════════════════════
+// LOAD DATA
+// ═══════════════════════════════════════════════════════
+function reloadData() {
+  // KPIs from Measures table
+  document.getElementById("kpi-latest").innerHTML     = Measures.VIB_Latest_Value.toFixed(1) + '<span>mm/s</span>';
+  document.getElementById("kpi-avg").innerHTML        = Measures.VIB_Avg_Today.toFixed(1) + '<span>mm/s</span>';
+  document.getElementById("kpi-max").innerHTML        = Measures.VIB_Max_Today.toFixed(1) + '<span>mm/s</span>';
+  document.getElementById("kpi-alerts").textContent   = Measures.VIB_Total_Alerts;
+  document.getElementById("kpi-maintenance").textContent = Measures.Days_Since_Last_Maintenance;
+
+  // Chart
+  buildChart(SensorReadings);
+
+  // Gauge
+  setGauge(Measures.VIB_Latest_Value);
+
+  // Alert table
+  applyFilters();
+
+  // Status panel
+  updateStatus(Measures.VIB_Latest_Value, Measures.VIB_Total_Alerts, Measures.Days_Since_Last_Maintenance);
+
+  // Daily stats
+  const vals = SensorReadings.map(d => d.Readingvalue);
+  const avg  = (vals.reduce((a,b) => a+b, 0) / vals.length).toFixed(2);
+  const max  = Math.max(...vals).toFixed(1);
+  const alertRate = ((Alerts.length / vals.length) * 100).toFixed(1);
+  document.getElementById("stat-avg").innerHTML   = avg + '<span class="stat-box-unit"> mm/s</span>';
+  document.getElementById("stat-max").innerHTML   = max + '<span class="stat-box-unit"> mm/s</span>';
+  document.getElementById("stat-count").textContent = vals.length + " pts";
+  document.getElementById("stat-rate").innerHTML  = alertRate + '<span class="stat-box-unit"> %</span>';
+}
+
+// ═══════════════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════════════
+function tick() {
+  const now = new Date();
+  document.getElementById("live-time").textContent =
+    now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) +
+    "  " + now.toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric" });
+}
+tick(); setInterval(tick, 1000);
+
+// ═══════════════════════════════════════════════════════
+// INIT — set default date filters then load
+// ═══════════════════════════════════════════════════════
+window.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("filter-date-from").value = "2026-02-26";
+  document.getElementById("filter-date-to").value   = "2026-02-26";
+  reloadData();
+});
+</script>
+</body>
+</html>
